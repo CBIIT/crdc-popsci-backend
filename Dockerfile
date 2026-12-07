@@ -20,6 +20,21 @@ EXPOSE 8080
 # Apply available updates to installed Ubuntu packages; verify and scan the image.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && for package in \
+        libexpat1=2.6.1-2ubuntu0.8 \
+        libssl3t64=3.0.13-0ubuntu3.18 \
+        openssl=3.0.13-0ubuntu3.18 \
+        bsdutils=1:2.39.3-9ubuntu6.7 \
+        libblkid1=2.39.3-9ubuntu6.7 \
+        libmount1=2.39.3-9ubuntu6.7 \
+        libsmartcols1=2.39.3-9ubuntu6.7 \
+        libuuid1=2.39.3-9ubuntu6.7 \
+        mount=2.39.3-9ubuntu6.7 \
+        util-linux=2.39.3-9ubuntu6.7; do \
+        installed="$(dpkg-query -W -f='${Version}' "${package%%=*}")" \
+        && dpkg --compare-versions "$installed" ge "${package#*=}" \
+        || { echo "Required package version not met: $package (installed: $installed)" >&2; exit 1; }; \
+    done \
     && rm -rf /var/lib/apt/lists/*
 
 # Remove default applications and create the non-root Tomcat account.
