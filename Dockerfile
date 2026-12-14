@@ -11,15 +11,27 @@ COPY src ./src
 RUN mvn -B package -DskipTests
 
 # Production stage
-FROM tomcat:11.0.29-jdk25-temurin-noble AS fnl_base_image
+FROM tomcat:11.0.30-jdk25-temurin-noble AS fnl_base_image
 
 ENV JAVA_OPTS="-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=70"
 ENV TZ="America/New_York"
 EXPOSE 8080
 
-# Apply available updates to installed Ubuntu packages; verify and scan the image.
+# Apply available updates and require the POPSCI-643 fixes.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && for package_version in \
+        libc-bin=2.39-0ubuntu8.13 \
+        libc6=2.39-0ubuntu8.13 \
+        locales=2.39-0ubuntu8.13 \
+        libexpat1=2.6.1-2ubuntu0.9 \
+        libzstd1=1.5.5+dfsg2-2ubuntu0.1 \
+        tar=1.35+dfsg-3ubuntu0.5; do \
+        package="${package_version%%=*}"; version="${package_version#*=}"; \
+        test "$(dpkg-query -W -f='${db:Status-Status}' "$package")" = installed \
+        && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge "$version" \
+        || { echo "$package must be installed at version $version or newer" >&2; exit 1; }; \
+    done \
     && rm -rf /var/lib/apt/lists/*
 
 # Remove default applications and create the non-root Tomcat account.
